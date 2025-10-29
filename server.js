@@ -23,7 +23,6 @@ if (PORT === PEER_PORT) {
 let peerSocket = null;
 const clients = new Map(); 
 const playerAssignments = new Map(); 
-let nextPlayerToAssign = 'X';
 const game = new TicTacToe();
 
 const wss = new WebSocket.Server({ port: PORT }, () => {
@@ -99,15 +98,19 @@ wss.on('connection', (ws) => {
 
         if (data.type === 'JOIN' && !isPeerServer) {
             clients.set(clientId, ws);
-            
-            if (playerAssignments.size < 2) {
-                assignedPlayer = nextPlayerToAssign;
-                playerAssignments.set(clientId, assignedPlayer);
-                nextPlayerToAssign = nextPlayerToAssign === 'X' ? 'O' : 'X';
-                console.log(`Client ${clientId} assigned as player ${assignedPlayer}`);
-            } else {
-                console.log(`Client ${clientId} connected as spectator (game full)`);
-            }
+                    
+        if (playerAssignments.size === 0) {
+            assignedPlayer = 'X';
+            playerAssignments.set(clientId, assignedPlayer);
+            console.log(`Client ${clientId} assigned as player ${assignedPlayer}`);
+        } else if (playerAssignments.size === 1) {
+            const firstPlayer = [...playerAssignments.values()][0];
+            assignedPlayer = firstPlayer === 'X' ? 'O' : 'X';
+            playerAssignments.set(clientId, assignedPlayer);
+            console.log(`Client ${clientId} assigned as player ${assignedPlayer}`);
+        } else {
+            console.log(`Client ${clientId} connected as spectator (game full)`);
+        }
 
             ws.send(JSON.stringify({
                 type: 'ASSIGNED',
