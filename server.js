@@ -22,7 +22,6 @@ if (PORT === PEER_PORT) {
 
 let peerSocket = null;
 const clients = new Map(); 
-const playerAssignments = new Map(); 
 const game = new TicTacToe();
 
 const wss = new WebSocket.Server({ port: PORT }, () => {
@@ -84,37 +83,15 @@ function broadcastToClients() {
 
 wss.on('connection', (ws) => {
     const clientId = uuidv4();
-    let isPeerServer = false;
-    let assignedPlayer = null;
+    clients.set(clientId, ws);
 
     ws.on('message', (msg) => {
         const data = JSON.parse(msg);
 
-        if (data.type === 'PEER_HANDSHAKE') {
-            isPeerServer = true;
-            console.log('Peer server connected');
-            return;
-        }
-
-        if (data.type === 'JOIN' && !isPeerServer) {
+        if (data.type === 'JOIN') {
             clients.set(clientId, ws);
-                    
-        if (playerAssignments.size === 0) {
-            assignedPlayer = 'X';
-            playerAssignments.set(clientId, assignedPlayer);
-            console.log(`Client ${clientId} assigned as player ${assignedPlayer}`);
-        } else if (playerAssignments.size === 1) {
-            const firstPlayer = [...playerAssignments.values()][0];
-            assignedPlayer = firstPlayer === 'X' ? 'O' : 'X';
-            playerAssignments.set(clientId, assignedPlayer);
-            console.log(`Client ${clientId} assigned as player ${assignedPlayer}`);
-        } else {
-            console.log(`Client ${clientId} connected as spectator (game full)`);
-        }
-
             ws.send(JSON.stringify({
-                type: 'ASSIGNED',
-                player: assignedPlayer,
+                type: 'UPDATE',
                 board: game.board,
                 nextTurn: game.nextTurn,
                 winner: game.winner,
@@ -122,47 +99,14 @@ wss.on('connection', (ws) => {
             }));
         }
 
-        if (data.type === 'MOVE') {
-            if (isPeerServer) {
-                if (game.isValidMove(data.index, data.player)) {
-                    game.makeMove(data.index, data.player);
-                    broadcastToClients();
-                }
-                return;
-            }
-
-            const player = playerAssignments.get(clientId);
-            
-            if (!player) {
-                ws.send(JSON.stringify({ type: 'ERROR', message: 'You are not a player in this game' }));
-                return;
-            }
-
-            if (!game.isValidMove(data.index, player)) {
-                ws.send(JSON.stringify({ type: 'ERROR', message: 'Invalid move' }));
-                return;
-            }
-
-            game.makeMove(data.index, player);
+        if (data.type === 'MOVE' && game.isValidMove(data.index, data.player)) {
+            game.makeMove(data.index, data.player);
             broadcastToClients();
 
             if (peerSocket && peerSocket.readyState === WebSocket.OPEN) {
-                peerSocket.send(JSON.stringify({ type: 'MOVE', index: data.index, player: player }));
+                peerSocket.send(JSON.stringify({ type: 'MOVE', index: data.index, player: data.player }));
             }
         }
     });
-
-    ws.on('close', () => {
-        if (isPeerServer) {
-            console.log('Peer server disconnected');
-            return;
-        }
-
-        clients.delete(clientId);
-        const player = playerAssignments.get(clientId);
-        if (player) {
-            playerAssignments.delete(clientId);
-            console.log(`Player ${player} (${clientId}) disconnected`);
-        }
-    });
+    ws.on('close', () => clients.delete(clientId));
 });

@@ -2,14 +2,12 @@ const WebSocket = require('ws');
 const readline = require('readline');
 
 const SERVER_URL = process.argv[2] || 'ws://localhost:3001';
+const PLAYER = process.argv[3] || 'X'; 
 
-let PLAYER = null; 
 let board = Array(9).fill(null);
 let nextTurn = null;
 let winner = null;
 let draw = false;
-let ws;
-let isConnected = false;
 let reconnectAttempts = 0;
 const MAX_RECONNECT_ATTEMPTS = 5;
 
@@ -31,22 +29,7 @@ function connectToServer() {
     ws.on('message', (msg) => {
         try {
             const data = JSON.parse(msg);
-            if (data.type === 'ASSIGNED') {
-                PLAYER = data.player;
-                board = data.board;
-                nextTurn = data.nextTurn;
-                winner = data.winner;
-                draw = data.draw;
-                
-                if (PLAYER) {
-                    console.log(`\nYou have been assigned as player ${PLAYER}`);
-                } else {
-                    console.log('\nGame is full. You are spectating.');
-                }
-                
-                drawBoard();
-                promptMove();
-            } else if (data.type === 'UPDATE') {
+            if (data.type === 'UPDATE') {
                 board = data.board;
                 nextTurn = data.nextTurn;
                 winner = data.winner;
@@ -87,13 +70,7 @@ function connectToServer() {
 function drawBoard() {
     const symbols = board.map(c => c || ' ');
     console.clear();
-    
-    if (PLAYER) {
-        console.log(`You are player ${PLAYER}`);
-    } else {
-        console.log('You are spectating');
-    }
-    
+    console.log(`You are ${PLAYER}`);
     console.log(`Next turn: ${nextTurn}`);
     console.log('   0   1   2');
     console.log(`0  ${symbols[0]} | ${symbols[1]} | ${symbols[2]}`);
@@ -110,10 +87,7 @@ function promptMove() {
         console.log('Game over. Press Ctrl+C to exit.');
         return;
     }
-    
-    if (!isConnected || !PLAYER || nextTurn !== PLAYER) {
-        return;
-    }
+    if (nextTurn !== PLAYER) return;
 
     rl.question('Enter move (row,col): ', (input) => {
         if (!input || !input.trim()) {
@@ -150,28 +124,19 @@ function promptMove() {
             promptMove();
             return;
         }
-
-        if (isConnected) {
-            try {
-                ws.send(JSON.stringify({ type: 'MOVE', index }));
-            } catch (error) {
-                console.error('Error sending move:', error.message);
-                promptMove();
-            }
-        } else {
-            console.log('Not connected to server.');
-            promptMove();
-        }
+        ws.send(JSON.stringify({ type: 'MOVE', index, player: PLAYER }));
     });
 }
 
 connectToServer();
 
-process.on('SIGINT', () => {
-    console.log('\nExiting...');
-    if (ws && isConnected) {
-        ws.close();
-    }
+
+ws.on('close', () => {
+    console.log('Disconnected from server.');
     rl.close();
-    process.exit(0);
+});
+
+ws.on('error', (err) => {
+    console.error('WebSocket error:', err);
+    rl.close();
 });
