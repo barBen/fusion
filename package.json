@@ -1,0 +1,14 @@
+{
+  "name": "tic-tac-toe-ws",
+  "version": "1.0.0",
+  "description": "Real-time multiplayer Tic-Tac-Toe over WebSocket with CLI client",
+  "main": "server.js",
+  "scripts": {
+    "start-server": "node server.js",
+    "start-client": "node client.js"
+  },
+  "dependencies": {
+    "uuid": "^9.0.0",
+    "ws": "^8.16.0"
+  }
+}
