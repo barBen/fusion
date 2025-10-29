@@ -53,13 +53,13 @@ Connect a client to either server:
 
 ```bash
 # Player X on Server A
-node client.js ws://localhost:3001 X
+node client.js ws://localhost:3001 
 
 # Player O on Server B
-node client.js ws://localhost:3002 O
+node client.js ws://localhost:3002 
 ```
 
-* Arguments: `<SERVER_URL> <PLAYER>`
+* Arguments: `<SERVER_URL>`
 * Use the same `GAME_ID` for both players to join the same game.
 
 ---
